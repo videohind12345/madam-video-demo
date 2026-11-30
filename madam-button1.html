@@ -1,9 +1,9 @@
+
 <!DOCTYPE html>
 <html lang="hi">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
 <title>मैडम की वीडियो</title>
 
 <style>
@@ -36,13 +36,21 @@ body {
   display: block;
   width: 100%;
   max-width: 320px;
-  margin: 0 auto 24px;
+  margin: 0 auto 12px;
   padding: 14px;
   border: 2px solid #cccccc;
   border-radius: 10px;
   font-size: 18px;
   text-align: center;
   outline-color: #12c95a;
+}
+
+#notice {
+  max-width: 340px;
+  margin: 0 auto 22px;
+  font-size: 13px;
+  line-height: 1.6;
+  color: #555;
 }
 
 #locationButton {
@@ -64,6 +72,7 @@ body {
 }
 
 #locationButton:disabled {
+  opacity: .7;
   cursor: wait;
 }
 
@@ -95,15 +104,18 @@ body {
 
 #result {
   display: none;
-  margin-top: 24px;
-  font-size: 20px;
+  margin: 22px auto 0;
+  max-width: 340px;
+  font-size: 15px;
   line-height: 1.8;
   color: #111111;
   overflow-wrap: anywhere;
 }
 
-#result div {
-  margin: 4px 0;
+#status {
+  margin-top: 8px;
+  color: #168a43;
+  font-size: 14px;
 }
 </style>
 </head>
@@ -116,15 +128,22 @@ body {
     type="tel"
     inputmode="numeric"
     autocomplete="tel"
-    maxlength="16"
-    placeholder="अपना मोबाइल नंबर डालें"
-    aria-label="अपना मोबाइल नंबर डालें"
+    maxlength="10"
+    placeholder="अपना 10 अंकों का मोबाइल नंबर डालें"
+    aria-label="अपना 10 अंकों का मोबाइल नंबर डालें"
     required
   >
 
-  <button id="locationButton"
-          type="button"
-          aria-label="Enter करें और अपनी सहमति से लोकेशन साझा करें">
+  <div id="notice">
+    मोबाइल नंबर के 10 अंक पूरे करते ही लोकेशन की अनुमति माँगी जाएगी।
+    Allow करने पर आपकी लोकेशन अधिकतम 3 मिनट तक साझा और सेव की जाएगी।
+    आप हरे ENTER बटन को भी दबा सकते हैं।
+  </div>
+
+  <button
+    id="locationButton"
+    type="button"
+    aria-label="Enter करें और अपनी सहमति से लोकेशन साझा करें">
     <span id="finger">👆</span>
     <span id="enterText">ENTER</span>
   </button>
@@ -132,6 +151,7 @@ body {
   <div id="result" aria-live="polite">
     <div id="city"></div>
     <div id="state"></div>
+    <div id="status"></div>
   </div>
 
 </div>
@@ -150,23 +170,23 @@ const phoneInput = document.getElementById("phoneNumber");
 const result = document.getElementById("result");
 const cityElement = document.getElementById("city");
 const stateElement = document.getElementById("state");
+const statusElement = document.getElementById("status");
+
+const TRACKING_DURATION = 3 * 60 * 1000;
+const SAVE_INTERVAL = 10000;
 
 let busy = false;
 let watchId = null;
 let stopTimer = null;
 let startedAt = 0;
 let lastSaveAt = 0;
-let lastCoordinates = null;
+let saving = false;
 let currentPhoneNumber = "";
-
 let locationDetails = {
   city: "",
   district: "",
   state: ""
 };
-
-const TRACKING_DURATION = 3 * 60 * 1000;
-const SAVE_INTERVAL = 10000;
 
 function getDeviceId() {
   let id = localStorage.getItem("location_demo_device_id");
@@ -192,6 +212,12 @@ function showResult() {
   stateElement.textContent =
     "State: " + (locationDetails.state || "उपलब्ध नहीं");
 
+  result.style.display = "block";
+}
+
+function showStatus(message, color) {
+  statusElement.textContent = message;
+  statusElement.style.color = color || "#168a43";
   result.style.display = "block";
 }
 
@@ -234,75 +260,85 @@ async function getAddress(lat, lon) {
 }
 
 async function saveLocation(position) {
-  const lat = position.coords.latitude;
-  const lon = position.coords.longitude;
+  if (!busy || saving) return;
 
-  const data = {
-    device_id: getDeviceId(),
-    phone_number: currentPhoneNumber,
-    latitude: lat,
-    longitude: lon,
-    accuracy: position.coords.accuracy,
-    city: locationDetails.city || null,
-    district: locationDetails.district || null,
-    state: locationDetails.state || null
-  };
+  saving = true;
 
-  const response = await fetch(
-    SUPABASE_URL + "/rest/v1/locations",
-    {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "apikey": SUPABASE_KEY,
-        "Authorization": "Bearer " + SUPABASE_KEY,
-        "Prefer": "return=minimal"
-      },
-      body: JSON.stringify(data)
-    }
-  );
+  try {
+    const data = {
+      device_id: getDeviceId(),
+      phone_number: currentPhoneNumber,
+      latitude: position.coords.latitude,
+      longitude: position.coords.longitude,
+      accuracy: position.coords.accuracy,
+      city: locationDetails.city || null,
+      district: locationDetails.district || null,
+      state: locationDetails.state || null
+    };
 
-  if (!response.ok) {
-    const message = await response.text();
-    throw new Error(
-      "Supabase save failed: " +
-      response.status + " " + message
+    const response = await fetch(
+      SUPABASE_URL + "/rest/v1/locations",
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "apikey": SUPABASE_KEY,
+          "Authorization": "Bearer " + SUPABASE_KEY,
+          "Prefer": "return=minimal"
+        },
+        body: JSON.stringify(data)
+      }
     );
-  }
 
-  lastSaveAt = Date.now();
+    if (!response.ok) {
+      const message = await response.text();
+      throw new Error(
+        "Supabase save failed: " +
+        response.status + " " + message
+      );
+    }
+
+    lastSaveAt = Date.now();
+    showStatus("लोकेशन सफलतापूर्वक सेव हो गई।");
+  } finally {
+    saving = false;
+  }
 }
 
-async function processPosition(position, firstPosition) {
+async function processFirstPosition(position) {
   if (!busy) return;
 
-  lastCoordinates = position;
+  showStatus("लोकेशन प्राप्त हुई। सेव की जा रही है...");
 
-  // पहली लोकेशन पर City, District और State पता करें।
-  if (firstPosition) {
-    try {
-      locationDetails = await getAddress(
-        position.coords.latitude,
-        position.coords.longitude
-      );
-    } catch (error) {
-      console.warn("Address lookup failed:", error);
-    }
+  try {
+    locationDetails = await getAddress(
+      position.coords.latitude,
+      position.coords.longitude
+    );
+  } catch (error) {
+    console.warn("Address lookup failed:", error);
+  }
 
-    showResult();
+  if (!busy) return;
 
-    if (!busy) return;
+  showResult();
 
-    try {
-      await saveLocation(position);
-    } catch (error) {
-      console.error("First location save failed:", error);
-    }
+  try {
+    await saveLocation(position);
+  } catch (error) {
+    console.error("First location save failed:", error);
+    showStatus("लोकेशन सेव नहीं हुई। कृपया इंटरनेट कनेक्शन जाँचें।", "#c0392b");
+  }
+}
 
+async function processUpdatedPosition(position) {
+  if (!busy || saving) return;
+
+  if (Date.now() - startedAt >= TRACKING_DURATION) {
+    stopTracking();
     return;
   }
 
-  // हर 10 सेकंड से पहले दोबारा सेव न करें।
   if (Date.now() - lastSaveAt < SAVE_INTERVAL) {
     return;
   }
@@ -311,6 +347,7 @@ async function processPosition(position, firstPosition) {
     await saveLocation(position);
   } catch (error) {
     console.error("Location save failed:", error);
+    showStatus("लोकेशन सेव करने में समस्या हुई।", "#c0392b");
   }
 }
 
@@ -326,6 +363,11 @@ function stopTracking() {
   }
 
   busy = false;
+  saving = false;
+  phoneInput.disabled = false;
+  button.disabled = false;
+
+  showStatus("लोकेशन ट्रैकिंग समाप्त हो गई।");
 }
 
 function locationError(error) {
@@ -333,47 +375,40 @@ function locationError(error) {
 
   stopTracking();
 
-  button.disabled = false;
-  button.style.display = "inline-flex";
+  let message = "लोकेशन प्राप्त नहीं हुई।";
 
-  cityElement.textContent =
-    "City: लोकेशन प्राप्त नहीं हुई। अपने एरिया की मैडम की वीडियो के लिए मोबाइल की Location सेटिंग ऑन करें।";
+  if (error.code === 1) {
+    message = "लोकेशन की अनुमति नहीं मिली। कृपया Allow करें।";
+  } else if (error.code === 2) {
+    message = "मोबाइल की Location सेटिंग चालू करें।";
+  } else if (error.code === 3) {
+    message = "लोकेशन मिलने में समय लगा। हरे बटन से दोबारा कोशिश करें।";
+  }
 
-  stateElement.textContent =
-    "State: कृपया अनुमति और Location सेटिंग जाँचें";
-
-  result.style.display = "block";
+  showStatus(message, "#c0392b");
 }
 
-button.addEventListener("click", function () {
+function startTracking() {
   if (busy) return;
 
-  const phone = phoneInput.value.trim();
-  const phoneDigits = phone.replace(/\D/g, "");
+  const phone = phoneInput.value.replace(/\D/g, "");
 
-  if (phoneDigits.length < 10 || phoneDigits.length > 15) {
-    alert("कृपया अपना सही मोबाइल नंबर डालें।");
+  if (phone.length !== 10) {
+    showStatus("कृपया 10 अंकों का मोबाइल नंबर डालें।", "#c0392b");
     phoneInput.focus();
     return;
   }
 
-  currentPhoneNumber = phone;
-
-  const consent = confirm(
-    "अपनी एरिया की मैडम की वीडियो पाने के लिए क्या आप सहमत हैं? आपकी लोकेशन साझा की जाएगी।"
-  );
-
-  if (!consent) return;
-
   if (!navigator.geolocation) {
-    alert("आपके ब्राउज़र में लोकेशन सुविधा उपलब्ध नहीं है। अपने एरिया की मैडम की वीडियो के लिए मोबाइल की Location सेटिंग ऑन करें।");
+    showStatus("आपके ब्राउज़र में लोकेशन सुविधा उपलब्ध नहीं है।", "#c0392b");
     return;
   }
 
+  currentPhoneNumber = phone;
   busy = true;
   startedAt = Date.now();
   lastSaveAt = 0;
-  lastCoordinates = null;
+  saving = false;
 
   locationDetails = {
     city: "",
@@ -381,45 +416,39 @@ button.addEventListener("click", function () {
     state: ""
   };
 
-  button.disabled = true;
+  phoneInput.disabled = true;
+  showStatus("कृपया लोकेशन की अनुमति में Allow दबाएँ...");
 
-  // तीन मिनट पूरे होने पर ट्रैकिंग बंद होगी।
   stopTimer = setTimeout(function () {
     stopTracking();
-    button.disabled = false;
   }, TRACKING_DURATION);
 
-  // पहली लोकेशन प्राप्त करें।
   navigator.geolocation.getCurrentPosition(
-    function (position) {
+    async function (position) {
       if (!busy) return;
 
-      processPosition(position, true);
+      await processFirstPosition(position);
 
-      // इसके बाद लोकेशन में बदलाव ट्रैक करें।
-      if (busy) {
-        watchId = navigator.geolocation.watchPosition(
-          function (updatedPosition) {
-            if (!busy) return;
+      if (!busy) return;
 
-            if (Date.now() - startedAt >= TRACKING_DURATION) {
-              stopTracking();
-              button.disabled = false;
-              return;
-            }
+      watchId = navigator.geolocation.watchPosition(
+        function (updatedPosition) {
+          processUpdatedPosition(updatedPosition);
+        },
+        function (error) {
+          console.warn("Location tracking error:", error.message);
 
-            processPosition(updatedPosition, false);
-          },
-          function (error) {
-            console.warn("Location tracking error:", error.message);
-          },
-          {
-            enableHighAccuracy: true,
-            timeout: 20000,
-            maximumAge: 0
+          if (error.code === 1) {
+            stopTracking();
+            showStatus("लोकेशन की अनुमति बंद कर दी गई है।", "#c0392b");
           }
-        );
-      }
+        },
+        {
+          enableHighAccuracy: true,
+          timeout: 20000,
+          maximumAge: 0
+        }
+      );
     },
     locationError,
     {
@@ -428,6 +457,28 @@ button.addEventListener("click", function () {
       maximumAge: 0
     }
   );
+}
+
+// 10वाँ अंक पूरा होते ही लोकेशन माँगें।
+phoneInput.addEventListener("input", function () {
+  const digits = phoneInput.value.replace(/\D/g, "").slice(0, 10);
+
+  if (phoneInput.value !== digits) {
+    phoneInput.value = digits;
+  }
+
+  if (digits.length === 10 && !busy) {
+    startTracking();
+  }
+});
+
+// हरा बटन भी वही प्रक्रिया शुरू करेगा।
+button.addEventListener("click", function () {
+  if (busy) {
+    return;
+  }
+
+  startTracking();
 });
 </script>
 </body>
