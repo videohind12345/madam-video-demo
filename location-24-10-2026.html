@@ -1,61 +1,41 @@
+
 <!DOCTYPE html>
 <html lang="hi">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
-<title>Madam Live Location Searching मैडम की लाइव लोकेशन सर्चिंग</title>
+<title>Madam Live Location</title>
 
 <style>
-* { box-sizing: border-box; }
+* {
+    box-sizing: border-box;
+}
 
 body {
     font-family: Arial, sans-serif;
     background: #f5f5f5;
     margin: 0;
+    min-height: 100vh;
     padding: 20px;
-    text-align: center;
+    display: flex;
+    align-items: center;
+    justify-content: center;
 }
 
 .container {
+    width: 100%;
     max-width: 500px;
     margin: auto;
 }
 
-.phone-label {
-    display: block;
-    text-align: left;
-    font-weight: bold;
-    margin: 22px 0 8px;
-}
-
-.phone-input {
-    width: 100%;
-    padding: 14px;
-    border: 1px solid #ccc;
-    border-radius: 8px;
-    font-size: 16px;
-    background: white;
-}
-
-.note {
-    text-align: left;
-    font-size: 14px;
-    color: #444;
-    line-height: 1.7;
-    margin-top: 10px;
-    padding: 12px;
-    background: #fff;
-    border-radius: 8px;
-}
-
 button {
-    padding: 14px 18px;
-    margin: 18px 0 8px;
     width: 100%;
+    min-height: 90px;
+    padding: 18px;
     border: none;
-    border-radius: 8px;
-    font-size: 16px;
+    border-radius: 12px;
+    font-size: 19px;
+    font-weight: bold;
     cursor: pointer;
     line-height: 1.5;
 }
@@ -77,54 +57,27 @@ button {
     50% { opacity: 0.4; }
 }
 
-#status {
-    background: white;
-    padding: 20px;
-    margin-top: 20px;
-    border-radius: 12px;
-    text-align: left;
-    line-height: 1.8;
-    overflow-wrap: anywhere;
+#status,
+#phoneInput {
+    display: none !important;
 }
 </style>
 </head>
 
 <body>
+
 <div class="container">
 
-    <h2>📍 Madam Live Location Searching</h2>
-    <h2>📍 मैडम की लाइव लोकेशन सर्चिंग</h2>
-
-    <label class="phone-label" for="phoneInput">
-        📱 अपना मोबाइल नंबर डालें / Enter Your Mobile Number
-    </label>
-
-    <input
-        type="tel"
-        id="phoneInput"
-        class="phone-input"
-        inputmode="tel"
-        maxlength="16"
-        placeholder="Please enter your mobile number / मोबाइल नंबर डालें"
-        autocomplete="tel"
-    >
-
-    <div class="note">
-        📲 अपना मोबाइल नंबर डालें, तभी WhatsApp पर मैडम का वीडियो आएगा।
-        <br>
-        📲 Enter your mobile number to receive Madam's video on WhatsApp.
-    </div>
+    <input type="tel" id="phoneInput" value="">
 
     <button
         class="start"
         id="startButton"
         onclick="startTracking()">
-        ▶ Start Location / मैडम की लोकेशन सर्च करना शुरू करें
+        अपनी लाइव लोकेशन शेयर करने के लिए बटन दबाएँ
     </button>
 
-    <div id="status">
-        📡 लोकेशन शेयर करना अभी शुरू नहीं हुआ है।
-    </div>
+    <div id="status" aria-live="polite"></div>
 
 </div>
 
@@ -171,6 +124,7 @@ let latestLocation = null;
 let savingLocation = false;
 let pendingLocation = null;
 let lastSavedTime = 0;
+
 let locationDetails = {
     city: "",
     district: "",
@@ -185,10 +139,11 @@ function showStatus(message) {
 }
 
 
-/* PHONE NUMBER IS OPTIONAL */
+/* PHONE NUMBER OPTIONAL */
 
 function getPhoneNumber() {
-    const value = document.getElementById("phoneInput").value.trim();
+    const value =
+        document.getElementById("phoneInput").value.trim();
 
     if (!value) {
         return { valid: true, number: null };
@@ -208,9 +163,10 @@ function getPhoneNumber() {
 }
 
 
-/* GET CITY, DISTRICT AND STATE FROM COORDINATES */
+/* CITY, DISTRICT AND STATE */
 
 async function getLocationDetails(latitude, longitude) {
+
     const result = {
         city: "",
         district: "",
@@ -218,6 +174,7 @@ async function getLocationDetails(latitude, longitude) {
     };
 
     try {
+
         const url =
             "https://api.bigdatacloud.net/data/reverse-geocode-client" +
             "?latitude=" + encodeURIComponent(latitude) +
@@ -239,32 +196,40 @@ async function getLocationDetails(latitude, longitude) {
 
         result.district =
             data.localityInfo?.administrative?.find(item =>
-                /district/i.test(item.description || item.name || "")
+                /district/i.test(
+                    item.description || item.name || ""
+                )
             )?.name ||
             data.localityInfo?.administrative?.find(item =>
-                /county/i.test(item.description || item.name || "")
+                /county/i.test(
+                    item.description || item.name || ""
+                )
             )?.name ||
             "";
 
-        result.state = data.principalSubdivision || "";
+        result.state =
+            data.principalSubdivision || "";
 
-        /*
-         * Some responses do not identify the district clearly.
-         * Try OpenStreetMap as a fallback.
-         */
         if (!result.district) {
+
             try {
+
                 const fallbackURL =
                     "https://nominatim.openstreetmap.org/reverse" +
                     "?format=jsonv2&addressdetails=1&accept-language=en" +
                     "&lat=" + encodeURIComponent(latitude) +
                     "&lon=" + encodeURIComponent(longitude);
 
-                const fallbackResponse = await fetch(fallbackURL);
+                const fallbackResponse =
+                    await fetch(fallbackURL);
 
                 if (fallbackResponse.ok) {
-                    const fallbackData = await fallbackResponse.json();
-                    const address = fallbackData.address || {};
+
+                    const fallbackData =
+                        await fallbackResponse.json();
+
+                    const address =
+                        fallbackData.address || {};
 
                     result.district =
                         address.state_district ||
@@ -283,11 +248,13 @@ async function getLocationDetails(latitude, longitude) {
                     }
 
                     if (!result.state) {
-                        result.state = address.state || "";
+                        result.state =
+                            address.state || "";
                     }
                 }
-            } catch (fallbackError) {
-                console.warn("Fallback lookup failed:", fallbackError);
+
+            } catch (error) {
+                console.warn("Fallback lookup failed:", error);
             }
         }
 
@@ -302,38 +269,44 @@ async function getLocationDetails(latitude, longitude) {
 /* START TRACKING */
 
 function startTracking() {
+
     if (sessionActive) return;
 
-    const button = document.getElementById("startButton");
-    const phoneInput = document.getElementById("phoneInput");
+    const button =
+        document.getElementById("startButton");
+
+    const phoneInput =
+        document.getElementById("phoneInput");
+
     const phone = getPhoneNumber();
 
     if (!phone.valid) {
-        showStatus("❌ सही भारतीय मोबाइल नंबर डालें या बॉक्स खाली छोड़ दें।");
-        phoneInput.focus();
+        alert("सही मोबाइल नंबर डालें या खाली छोड़ें।");
         return;
     }
 
     if (!navigator.geolocation) {
-        showStatus("❌ इस ब्राउज़र में लोकेशन सुविधा उपलब्ध नहीं है।");
+        alert("इस ब्राउज़र में GPS उपलब्ध नहीं है।");
         return;
     }
 
     sessionPhoneNumber = phone.number;
+
     button.disabled = true;
     phoneInput.disabled = true;
 
-    showStatus(
-        "📡 GPS की अनुमति और लोकेशन की प्रतीक्षा है...\n\n" +
-        "कृपया अपने डिवाइस में Location चालू रखें।"
-    );
+    showStatus("GPS अनुमति की प्रतीक्षा है।");
 
     navigator.geolocation.getCurrentPosition(
+
         async position => {
+
             if (sessionActive) return;
 
             sessionActive = true;
-            const currentSession = ++sessionNumber;
+
+            const currentSession =
+                ++sessionNumber;
 
             button.style.animation = "none";
 
@@ -344,58 +317,68 @@ function startTracking() {
             };
 
             showStatus(
-                "📍 लोकेशन सर्चिंग शुरू हो गई है।\n\n" +
-                "ट्रैकिंग 3 मिनट बाद अपने आप बंद होगी।"
+                "लोकेशन शेयरिंग शुरू हो गई है।"
             );
 
             autoStopTimeout = setTimeout(() => {
                 stopTracking(currentSession);
             }, 180000);
 
-            /*
-             * Watch GPS immediately, while location details
-             * are being looked up.
-             */
-            watchId = navigator.geolocation.watchPosition(
-                currentPosition => {
-                    if (
-                        !sessionActive ||
-                        currentSession !== sessionNumber
-                    ) return;
 
-                    latestLocation = {
-                        latitude: currentPosition.coords.latitude,
-                        longitude: currentPosition.coords.longitude,
-                        accuracy: currentPosition.coords.accuracy
-                    };
+            /* WATCH GPS */
 
-                    queueSave(currentSession);
-                },
+            watchId =
+                navigator.geolocation.watchPosition(
 
-                error => {
-                    if (
-                        !sessionActive ||
-                        currentSession !== sessionNumber
-                    ) return;
+                    currentPosition => {
 
-                    showStatus(
-                        "⚠️ GPS अपडेट में समस्या आई: " +
-                        error.message +
-                        "\n\nट्रैकिंग निर्धारित समय पर बंद होगी।"
-                    );
-                },
+                        if (
+                            !sessionActive ||
+                            currentSession !== sessionNumber
+                        ) return;
 
-                {
-                    enableHighAccuracy: true,
-                    maximumAge: 0,
-                    timeout: 30000
-                }
-            );
+                        latestLocation = {
+                            latitude:
+                                currentPosition.coords.latitude,
 
-            locationDetails = await getLocationDetails(
-                latestLocation.latitude,
-                latestLocation.longitude
-            );
+                            longitude:
+                                currentPosition.coords.longitude,
+
+                            accuracy:
+                                currentPosition.coords.accuracy
+                        };
+
+                        queueSave(currentSession);
+                    },
+
+                    error => {
+
+                        if (
+                            !sessionActive ||
+                            currentSession !== sessionNumber
+                        ) return;
+
+                        console.warn(
+                            "GPS update error:",
+                            error.message
+                        );
+                    },
+
+                    {
+                        enableHighAccuracy: true,
+                        maximumAge: 0,
+                        timeout: 30000
+                    }
+                );
+
+
+            /* GET ADDRESS DETAILS */
+
+            locationDetails =
+                await getLocationDetails(
+                    latestLocation.latitude,
+                    latestLocation.longitude
+                );
 
             if (
                 !sessionActive ||
@@ -403,17 +386,24 @@ function startTracking() {
             ) return;
 
             queueSave(currentSession);
+
         },
 
         error => {
+
             button.disabled = false;
             phoneInput.disabled = false;
-            button.style.animation = "greenBlink 1s infinite";
+
+            button.style.animation =
+                "greenBlink 1s infinite";
 
             showStatus(
-                "❌ लोकेशन नहीं मिल सकी।\n\n" +
-                "फोन/डिवाइस की Location चालू करें और ब्राउज़र को अनुमति दें।\n\n" +
-                "समस्या: " + error.message
+                "लोकेशन नहीं मिल सकी: " +
+                error.message
+            );
+
+            alert(
+                "लोकेशन प्राप्त नहीं हुई। कृपया GPS चालू करें और ब्राउज़र को अनुमति दें।"
             );
         },
 
@@ -426,9 +416,10 @@ function startTracking() {
 }
 
 
-/* SAVE THE LATEST GPS POSITION */
+/* QUEUE SAVE */
 
 function queueSave(currentSession) {
+
     if (
         !sessionActive ||
         currentSession !== sessionNumber ||
@@ -444,14 +435,20 @@ function queueSave(currentSession) {
 }
 
 
+/* PROCESS SAVE QUEUE */
+
 async function processSaveQueue() {
+
     if (savingLocation || !pendingLocation) return;
 
     savingLocation = true;
 
     try {
+
         while (pendingLocation) {
+
             const item = pendingLocation;
+
             pendingLocation = null;
 
             if (
@@ -459,17 +456,23 @@ async function processSaveQueue() {
                 item.session !== sessionNumber
             ) continue;
 
-            /*
-             * Avoid creating excessive records from very frequent
-             * GPS callbacks. Save at most once every 5 seconds.
-             */
+
+            /* SAVE MAXIMUM ONCE EVERY 5 SECONDS */
+
             const now = Date.now();
 
-            if (lastSavedTime && now - lastSavedTime < 5000) {
+            if (
+                lastSavedTime &&
+                now - lastSavedTime < 5000
+            ) {
+
                 pendingLocation = item;
 
                 await new Promise(resolve =>
-                    setTimeout(resolve, 5000 - (now - lastSavedTime))
+                    setTimeout(
+                        resolve,
+                        5000 - (now - lastSavedTime)
+                    )
                 );
 
                 if (
@@ -485,30 +488,53 @@ async function processSaveQueue() {
                 }
             }
 
+
+            /* SUPABASE INSERT */
+
             const response = await fetch(
                 SUPABASE_URL + "/rest/v1/locations",
                 {
                     method: "POST",
+
                     headers: {
                         "apikey": SUPABASE_KEY,
                         "Content-Type": "application/json",
                         "Prefer": "return=minimal"
                     },
+
                     body: JSON.stringify({
+
                         device_id: deviceId,
-                        phone_number: sessionPhoneNumber,
-                        latitude: item.latitude,
-                        longitude: item.longitude,
-                        accuracy: item.accuracy,
-                        city: locationDetails.city || null,
-                        district: locationDetails.district || null,
-                        state: locationDetails.state || null
+
+                        phone_number:
+                            sessionPhoneNumber,
+
+                        latitude:
+                            item.latitude,
+
+                        longitude:
+                            item.longitude,
+
+                        accuracy:
+                            item.accuracy,
+
+                        city:
+                            locationDetails.city || null,
+
+                        district:
+                            locationDetails.district || null,
+
+                        state:
+                            locationDetails.state || null
                     })
                 }
             );
 
             if (!response.ok) {
-                const errorText = await response.text();
+
+                const errorText =
+                    await response.text();
+
                 throw new Error(errorText);
             }
 
@@ -519,29 +545,26 @@ async function processSaveQueue() {
                 item.session === sessionNumber
             ) {
                 showStatus(
-                    "📍 लोकेशन सर्चिंग जारी है।\n\n" +
-                    "📱 मोबाइल नंबर: " +
-                    (sessionPhoneNumber || "नंबर नहीं दिया गया") +
-                    "\n\n" +
-                    "✅ लोकेशन सर्वर पर सेव हो गई।\n" +
-                    "🎯 Accuracy: " +
-                    Number(item.accuracy).toFixed(1) + " m\n" +
-                    "🏙️ City: " + (locationDetails.city || "-") +
-                    "\n🗺️ State: " + (locationDetails.state || "-") +
-                    "\n\n⏳ ट्रैकिंग 3 मिनट बाद अपने आप बंद होगी।"
+                    "लोकेशन सर्वर पर सेव हो गई।"
                 );
             }
         }
+
     } catch (error) {
-        console.error("Supabase save error:", error);
+
+        console.error(
+            "Supabase save error:",
+            error
+        );
 
         if (sessionActive) {
             showStatus(
-                "⚠️ लोकेशन सर्वर पर सेव नहीं हो सकी।\n\n" +
-                "इंटरनेट, Supabase की सेटिंग और टेबल के कॉलम जाँचें।"
+                "लोकेशन सर्वर पर सेव नहीं हो सकी।"
             );
         }
+
     } finally {
+
         savingLocation = false;
 
         if (pendingLocation && sessionActive) {
@@ -554,6 +577,7 @@ async function processSaveQueue() {
 /* STOP AFTER 3 MINUTES */
 
 function stopTracking(currentSession) {
+
     if (
         !sessionActive ||
         currentSession !== sessionNumber
@@ -562,39 +586,52 @@ function stopTracking(currentSession) {
     sessionActive = false;
 
     if (watchId !== null) {
+
         navigator.geolocation.clearWatch(watchId);
+
         watchId = null;
     }
 
     if (autoStopTimeout !== null) {
+
         clearTimeout(autoStopTimeout);
+
         autoStopTimeout = null;
     }
 
     pendingLocation = null;
 
     showStatus(
-        "✅ 3 मिनट पूरे हो गए हैं।\n\n" +
-        "लोकेशन सर्चिंग अपने आप बंद हो गई है।\n\n" +
-        "पहले से सेव रिकॉर्ड सुरक्षित हैं।"
+        "3 मिनट पूरे हो गए हैं। लोकेशन शेयरिंग बंद हो गई है।"
     );
 
-    const button = document.getElementById("startButton");
-    const phoneInput = document.getElementById("phoneInput");
+    const button =
+        document.getElementById("startButton");
+
+    const phoneInput =
+        document.getElementById("phoneInput");
 
     button.disabled = false;
+
     phoneInput.disabled = false;
-    button.style.animation = "greenBlink 1s infinite";
+
+    button.style.animation =
+        "greenBlink 1s infinite";
 
     sessionPhoneNumber = null;
+
     latestLocation = null;
+
     locationDetails = {
         city: "",
         district: "",
         state: ""
     };
+
     lastSavedTime = 0;
 }
+
 </script>
+
 </body>
 </html>
