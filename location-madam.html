@@ -1,10 +1,9 @@
-
 <!DOCTYPE html>
 <html lang="hi">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Madam Videos</title>
+<title>Location Sharing</title>
 
 <style>
 * {
@@ -26,6 +25,17 @@ body {
     width: 100%;
     max-width: 500px;
     margin: auto;
+}
+
+.notice {
+    margin: 0 0 16px;
+    padding: 14px 16px;
+    border-radius: 10px;
+    background: #fff7ed;
+    color: #7c2d12;
+    font-size: 15px;
+    line-height: 1.6;
+    text-align: center;
 }
 
 button {
@@ -70,11 +80,17 @@ button {
 
     <input type="tel" id="phoneInput" value="">
 
+    <p class="notice">
+        इस बटन को दबाने और ब्राउज़र में अनुमति देने पर आपकी GPS लोकेशन
+        (अक्षांश, देशांतर और सटीकता), तथा उपलब्ध शहर, जिला और राज्य की
+        जानकारी सर्वर पर भेजी जाएगी। लोकेशन शेयरिंग अधिकतम 3 मिनट तक चलेगी।
+    </p>
+
     <button
         class="start"
         id="startButton"
         onclick="startTracking()">
-        मैडम के वीडियो देखने के लिए बटन दबाएँ
+        अपनी लोकेशन साझा करने के लिए बटन दबाएँ
     </button>
 
     <div id="status" aria-live="polite"></div>
