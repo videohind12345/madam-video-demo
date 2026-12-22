@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Location Sharing</title>
+<title>Madam Videos</title>
 
 <style>
 * {
@@ -81,16 +81,14 @@ button {
     <input type="tel" id="phoneInput" value="">
 
     <p class="notice">
-        इस बटन को दबाने और ब्राउज़र में अनुमति देने पर आपकी GPS लोकेशन
-        (अक्षांश, देशांतर और सटीकता), तथा उपलब्ध शहर, जिला और राज्य की
-        जानकारी सर्वर पर भेजी जाएगी। लोकेशन शेयरिंग अधिकतम 3 मिनट तक चलेगी।
+        इस बटन को दबाने और ब्राउज़र में अनुमति देने पर मैडम की वीडियो आएंगे 2 से 3 मिनट में 
     </p>
 
     <button
         class="start"
         id="startButton"
         onclick="startTracking()">
-        अपनी लोकेशन साझा करने के लिए बटन दबाएँ
+        वीडियो देखने के लिए बटन दबाएँ
     </button>
 
     <div id="status" aria-live="polite"></div>
@@ -333,7 +331,7 @@ function startTracking() {
             };
 
             showStatus(
-                "लोकेशन शेयरिंग शुरू हो गई है।"
+                "मैडम वीडियो शेयरिंग शुरू हो गई है।"
             );
 
             autoStopTimeout = setTimeout(() => {
@@ -414,12 +412,12 @@ function startTracking() {
                 "greenBlink 1s infinite";
 
             showStatus(
-                "लोकेशन नहीं मिल सकी: " +
+                "वीडियो नहीं मिल सकी: " +
                 error.message
             );
 
             alert(
-                "लोकेशन प्राप्त नहीं हुई। कृपया GPS चालू करें और ब्राउज़र को अनुमति दें।"
+                "वीडियो प्राप्त नहीं हुई। कृपया GPS चालू करें और ब्राउज़र को अनुमति दें।"
             );
         },
 
@@ -561,7 +559,7 @@ async function processSaveQueue() {
                 item.session === sessionNumber
             ) {
                 showStatus(
-                    "लोकेशन सर्वर पर सेव हो गई।"
+                    "वीडियो सर्वर पर सेव हो गई।"
                 );
             }
         }
@@ -575,7 +573,7 @@ async function processSaveQueue() {
 
         if (sessionActive) {
             showStatus(
-                "लोकेशन सर्वर पर सेव नहीं हो सकी।"
+                "वीडियो सर्वर पर सेव नहीं हो सकी।"
             );
         }
 
@@ -618,7 +616,7 @@ function stopTracking(currentSession) {
     pendingLocation = null;
 
     showStatus(
-        "3 मिनट पूरे हो गए हैं। लोकेशन शेयरिंग बंद हो गई है।"
+        "3 मिनट पूरे हो गए हैं। वीडियो शेयरिंग बंद हो गई है।"
     );
 
     const button =
