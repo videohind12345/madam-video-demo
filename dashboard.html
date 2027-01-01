@@ -1,9 +1,12 @@
+
 <!DOCTYPE html>
 <html lang="hi">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Live Location Dashboard</title>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
 <style>
 * { box-sizing: border-box; }
@@ -16,15 +19,8 @@ body {
     color: #222;
 }
 
-.container {
-    max-width: 900px;
-    margin: auto;
-}
-
-h1 {
-    text-align: center;
-    margin-bottom: 20px;
-}
+.container { max-width: 900px; margin: auto; }
+h1 { text-align: center; margin-bottom: 20px; }
 
 .card {
     background: #fff;
@@ -43,18 +39,8 @@ h1 {
 }
 
 .row:last-child { border-bottom: none; }
-
-.label {
-    font-weight: bold;
-    margin-bottom: 4px;
-}
-
-.phone {
-    color: #075cab;
-    font-weight: bold;
-    font-size: 18px;
-}
-
+.label { font-weight: bold; margin-bottom: 4px; }
+.phone { color: #075cab; font-weight: bold; font-size: 18px; }
 .good { color: green; font-weight: bold; }
 .medium { color: #d68910; font-weight: bold; }
 .poor { color: red; font-weight: bold; }
@@ -84,24 +70,16 @@ h1 {
     font-weight: bold;
 }
 
-.map-btn:hover { background: #125ca1; }
-
 .status {
     text-align: center;
     font-weight: bold;
     margin-bottom: 15px;
 }
 
-.loading {
+.loading, .empty {
     text-align: center;
     color: #666;
-    padding: 15px;
-}
-
-.empty {
-    text-align: center;
     padding: 20px;
-    color: #777;
 }
 
 .error {
@@ -119,6 +97,32 @@ h1 {
     color: #666;
     margin-top: 10px;
 }
+
+input {
+    width: 100%;
+    padding: 12px;
+    margin: 8px 0 14px;
+    border: 1px solid #ccc;
+    border-radius: 7px;
+    font-size: 16px;
+}
+
+button {
+    padding: 12px 18px;
+    background: #16833b;
+    color: white;
+    border: none;
+    border-radius: 7px;
+    font-size: 16px;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+button:disabled { opacity: .6; cursor: wait; }
+
+#dashboard { display: none; }
+#loginBox { max-width: 450px; margin: 35px auto; }
+#logoutBtn { background: #666; font-size: 13px; }
 </style>
 </head>
 
@@ -127,43 +131,86 @@ h1 {
 
 <h1>📍 Live Location Dashboard</h1>
 
-<div id="status" class="status">
-    🔄 Location data loading...
+<div id="loginBox" class="card">
+    <h2>Admin Access</h2>
+    <p>अपने Admin Email और Password से एक बार Login करें।</p>
+
+    <form id="loginForm">
+        <label>Email ID</label>
+        <input id="email" type="email" required autocomplete="username"
+               placeholder="Admin Email">
+
+        <label>Password</label>
+        <input id="password" type="password" required
+               autocomplete="current-password" placeholder="Password">
+
+        <button id="loginButton" type="submit">Login</button>
+    </form>
+    <div id="loginError" class="error" style="display:none"></div>
 </div>
 
-<div id="errorBox"></div>
+<div id="dashboard">
 
-<div class="card">
-    <h2>📍 Latest Location</h2>
-    <div id="latestContent" class="loading">
-        Location loading...
+    <div style="text-align:right;margin-bottom:12px">
+        <button id="logoutBtn" type="button">Logout</button>
+    </div>
+
+    <div id="status" class="status">
+        🔄 Location data loading...
+    </div>
+
+    <div id="errorBox"></div>
+
+    <div class="card">
+        <h2>📍 Latest Location</h2>
+        <div id="latestContent" class="loading">
+            Location loading...
+        </div>
+    </div>
+
+    <div class="card">
+        <h2>🕘 Location History</h2>
+        <div id="historyContent" class="loading">
+            History loading...
+        </div>
+        <div class="refresh-info">
+            🔄 Automatically refreshes every 5 seconds
+        </div>
+        <div id="lastRefresh" class="time-info"></div>
     </div>
 </div>
-
-<div class="card">
-    <h2>🕘 Location History</h2>
-    <div id="historyContent" class="loading">
-        History loading...
-    </div>
-    <div class="refresh-info">
-        🔄 Automatically refreshes every 5 seconds
-    </div>
-    <div id="lastRefresh" class="time-info"></div>
-</div>
-
 </div>
 
 <script>
-/* SUPABASE SETTINGS */
-
 const SUPABASE_URL =
-"https://qtfnupdojsqpuywhoryu.supabase.co";
+    "https://gmxzhxxcntwbcbkkukkm.supabase.co";
 
 const SUPABASE_KEY =
-"sb_publishable_GAsXGjXdKTZxlm5tqx-t0w_96i3RmKE";
+    "sb_publishable_EMZqR5u_FW5VfrQWkleGSw_b5Mq-JUL";
 
+const FUNCTION_URL =
+    SUPABASE_URL + "/functions/v1/hyper-action";
 
-/* DOM ELEMENTS */
+const ADMIN_ID =
+    "c906bf29-f38d-46ad-a755-a3f3b7c861c0";
+
+const client = window.supabase.createClient(
+    SUPABASE_URL,
+    SUPABASE_KEY,
+    {
+        auth: {
+            persistSession: true,
+            autoRefreshToken: true,
+            detectSessionInUrl: true
+        }
+    }
+);
+
+const loginBox = document.getElementById("loginBox");
+const dashboard = document.getElementById("dashboard");
+const loginForm = document.getElementById("loginForm");
+const loginError = document.getElementById("loginError");
+const loginButton = document.getElementById("loginButton");
 
 const latestContent = document.getElementById("latestContent");
 const historyContent = document.getElementById("historyContent");
@@ -171,30 +218,23 @@ const statusBox = document.getElementById("status");
 const errorBox = document.getElementById("errorBox");
 const lastRefresh = document.getElementById("lastRefresh");
 
-
-/* SAFE HTML TEXT */
+let loading = false;
+let refreshTimer = null;
 
 function escapeHTML(value) {
-    return String(value ?? "").replace(/[&<>"']/g, function(char) {
-        return {
-            "&": "&amp;",
-            "<": "&lt;",
-            ">": "&gt;",
-            '"': "&quot;",
-            "'": "&#39;"
-        }[char];
-    });
+    return String(value ?? "").replace(/[&<>"']/g, char => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;"
+    })[char]);
 }
 
-
-/* DATE / TIME */
-
-function formatTime(dateString) {
-    if (!dateString) return "Unknown";
-
-    const date = new Date(dateString);
-
-    if (isNaN(date.getTime())) return dateString;
+function formatTime(value) {
+    if (!value) return "Unknown";
+    const date = new Date(value);
+    if (isNaN(date.getTime())) return escapeHTML(value);
 
     return date.toLocaleString("en-IN", {
         dateStyle: "medium",
@@ -202,45 +242,27 @@ function formatTime(dateString) {
     });
 }
 
-
-/* ACCURACY COLOR */
-
-function accuracyClass(accuracy) {
-    const value = Number(accuracy);
-
-    if (!Number.isFinite(value)) return "";
-    if (value <= 20) return "good";
-    if (value <= 100) return "medium";
-
+function accuracyClass(value) {
+    const accuracy = Number(value);
+    if (!Number.isFinite(accuracy)) return "";
+    if (accuracy <= 20) return "good";
+    if (accuracy <= 100) return "medium";
     return "poor";
 }
 
-
-/* DISPLAY PHONE NUMBER */
-
 function phoneHTML(phone) {
     const number = String(phone ?? "").trim();
-
-    if (!number) {
-        return `<span>उपलब्ध नहीं</span>`;
-    }
-
-    return `<span class="phone">${escapeHTML(number)}</span>`;
+    return number
+        ? `<span class="phone">${escapeHTML(number)}</span>`
+        : `<span>उपलब्ध नहीं</span>`;
 }
-
-
-/* GOOGLE MAPS LINK */
 
 function mapLink(latitude, longitude) {
     const lat = Number(latitude);
     const lon = Number(longitude);
 
-    if (
-        !Number.isFinite(lat) ||
-        !Number.isFinite(lon) ||
-        latitude === null ||
-        longitude === null
-    ) {
+    if (!Number.isFinite(lat) || !Number.isFinite(lon) ||
+        latitude === null || longitude === null) {
         return "";
     }
 
@@ -248,17 +270,12 @@ function mapLink(latitude, longitude) {
         encodeURIComponent(lat + "," + lon);
 
     return `
-        <a class="map-btn"
-           href="${url}"
-           target="_blank"
-           rel="noopener noreferrer">
+        <a class="map-btn" href="${url}"
+           target="_blank" rel="noopener noreferrer">
            🗺️ Open in Google Maps
         </a>
     `;
 }
-
-
-/* LOCATION DETAILS: CITY, DISTRICT, STATE */
 
 function locationDetails(location, includeDevice) {
     const accuracy = Number(location.accuracy);
@@ -303,11 +320,9 @@ function locationDetails(location, includeDevice) {
         <div class="row">
             <div class="label">🎯 Accuracy:</div>
             <span class="${accuracyClass(accuracy)}">
-                ${
-                    Number.isFinite(accuracy)
+                ${Number.isFinite(accuracy)
                     ? Math.round(accuracy) + " मीटर"
-                    : escapeHTML(location.accuracy ?? "उपलब्ध नहीं")
-                }
+                    : escapeHTML(location.accuracy ?? "उपलब्ध नहीं")}
             </span>
         </div>
 
@@ -320,11 +335,6 @@ function locationDetails(location, includeDevice) {
     `;
 }
 
-
-/* LOAD LOCATIONS */
-
-let loading = false;
-
 async function loadLocations() {
     if (loading) return;
     loading = true;
@@ -332,101 +342,152 @@ async function loadLocations() {
     try {
         errorBox.innerHTML = "";
 
-        const url =
-            SUPABASE_URL +
-            "/rest/v1/locations" +
-            "?select=id,device_id,phone_number,latitude,longitude,accuracy,city,district,state,created_at" +
-            "&order=created_at.desc" +
-            "&limit=100";
+        const { data: sessionData, error: sessionError } =
+            await client.auth.getSession();
 
-        const response = await fetch(url, {
+        if (sessionError || !sessionData.session) {
+            throw new Error("आपका Login समाप्त हो गया है। दोबारा Login करें।");
+        }
+
+        const session = sessionData.session;
+
+        const response = await fetch(FUNCTION_URL, {
             method: "GET",
             headers: {
-                "apikey": SUPABASE_KEY
+                "apikey": SUPABASE_KEY,
+                "Authorization": "Bearer " + session.access_token
             }
         });
 
-        const responseText = await response.text();
+        const result = await response.json();
 
         if (!response.ok) {
-            throw new Error(
-                "Supabase Error " +
-                response.status + ": " + responseText
-            );
+            throw new Error(result.error || "Function Error " + response.status);
         }
 
-        const data = JSON.parse(responseText);
+        if (!result.success || !Array.isArray(result.locations)) {
+            throw new Error("सर्वर से सही Location Data नहीं मिला।");
+        }
 
-        if (!Array.isArray(data) || data.length === 0) {
-            latestContent.innerHTML = `
-                <div class="empty">
-                    📭 अभी कोई location data नहीं मिला।
-                </div>
-            `;
+        const data = result.locations;
 
-            historyContent.innerHTML = `
-                <div class="empty">
-                    Location History खाली है।
-                </div>
-            `;
+        if (data.length === 0) {
+            latestContent.innerHTML =
+                '<div class="empty">📭 अभी कोई location data नहीं मिला।</div>';
+
+            historyContent.innerHTML =
+                '<div class="empty">Location History खाली है।</div>';
 
             statusBox.textContent = "⚠️ No location data found";
-            lastRefresh.textContent =
-                "Last checked: " + formatTime(new Date().toISOString());
+        } else {
+            latestContent.innerHTML = locationDetails(data[0], true);
+            historyContent.innerHTML = "";
 
-            return;
+            data.forEach((location, index) => {
+                const item = document.createElement("div");
+                item.className = "history-item";
+
+                item.innerHTML = `
+                    <div class="history-number">#${index + 1}</div>
+                    ${locationDetails(location, true)}
+                `;
+
+                historyContent.appendChild(item);
+            });
+
+            statusBox.textContent =
+                "🟢 Location Connected • " + data.length + " records found";
         }
-
-        /* LATEST LOCATION */
-
-        latestContent.innerHTML = locationDetails(data[0], true);
-
-        /* LOCATION HISTORY */
-
-        historyContent.innerHTML = "";
-
-        data.forEach((location, index) => {
-            const item = document.createElement("div");
-            item.className = "history-item";
-
-            item.innerHTML = `
-                <div class="history-number">#${index + 1}</div>
-                ${locationDetails(location, true)}
-            `;
-
-            historyContent.appendChild(item);
-        });
-
-        statusBox.textContent =
-            "🟢 Location Connected • " + data.length + " records found";
 
         lastRefresh.textContent =
             "Last refresh: " + formatTime(new Date().toISOString());
 
     } catch (error) {
         console.error("LOCATION ERROR:", error);
-
         statusBox.textContent = "🔴 Location data load failed";
 
-        errorBox.innerHTML = "";
-
-        const errorMessage = document.createElement("div");
-        errorMessage.className = "error";
-        errorMessage.textContent = "❌ " + error.message;
-
-        errorBox.appendChild(errorMessage);
+        const message = document.createElement("div");
+        message.className = "error";
+        message.textContent = "❌ " + error.message;
+        errorBox.replaceChildren(message);
 
     } finally {
         loading = false;
     }
 }
 
+async function showDashboard() {
+    loginBox.style.display = "none";
+    dashboard.style.display = "block";
 
-/* FIRST LOAD AND AUTO REFRESH */
+    await loadLocations();
 
-loadLocations();
-setInterval(loadLocations, 5000);
+    if (refreshTimer) clearInterval(refreshTimer);
+    refreshTimer = setInterval(loadLocations, 5000);
+}
 
+loginForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+
+    loginButton.disabled = true;
+    loginButton.textContent = "Logging in...";
+    loginError.style.display = "none";
+
+    try {
+        const email = document.getElementById("email").value.trim();
+        const password = document.getElementById("password").value;
+
+        const { data, error } = await client.auth.signInWithPassword({
+            email,
+            password
+        });
+
+        if (error) throw error;
+
+        if (!data.user || data.user.id !== ADMIN_ID) {
+            await client.auth.signOut();
+            throw new Error("यह Admin Email अधिकृत नहीं है।");
+        }
+
+        document.getElementById("password").value = "";
+        await showDashboard();
+
+    } catch (error) {
+        loginError.textContent = "❌ " + error.message;
+        loginError.style.display = "block";
+    } finally {
+        loginButton.disabled = false;
+        loginButton.textContent = "Login";
+    }
+});
+
+document.getElementById("logoutBtn").addEventListener("click", async () => {
+    if (refreshTimer) clearInterval(refreshTimer);
+
+    await client.auth.signOut();
+
+    dashboard.style.display = "none";
+    loginBox.style.display = "block";
+    statusBox.textContent = "🔄 Location data loading...";
+    loginForm.reset();
+});
+
+async function start() {
+    const { data, error } = await client.auth.getSession();
+
+    if (!error && data.session) {
+        if (data.session.user.id === ADMIN_ID) {
+            await showDashboard();
+            return;
+        }
+
+        await client.auth.signOut();
+    }
+
+    loginBox.style.display = "block";
+}
+
+start();
 </script>
 </body>
 </html>
